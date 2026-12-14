@@ -1,0 +1,1560 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Daily Nono</title>
+    <meta
+      name="claude:search"
+      content="Daily Nono is a daily nonogram (picross) logic puzzle on a 10 by 10 grid. Fill cells so each row and column matches its number clues, using fill, mark-empty and erase tools with mouse, touch or keyboard. It tracks your time and streak locally and has a spoiler-free share result. Clean, minimal look."
+    />
+    <style>
+      :root {
+        --bg: #f6f4ef;
+        --fg: #1d2330;
+        --mut: #5d6472;
+        --line: #c4c0b4;
+        --card: #fff;
+        --acc: #2f5bea;
+        --fill: #1d2330;
+        --hi: #dfe7ff;
+        --ok: #1b7f45;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #141821;
+          --fg: #eceff6;
+          --mut: #a3abbb;
+          --line: #3a4152;
+          --card: #1c2230;
+          --acc: #7c9bff;
+          --fill: #eceff6;
+          --hi: #27335a;
+          --ok: #5fd18b;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #141821;
+        --fg: #eceff6;
+        --mut: #a3abbb;
+        --line: #3a4152;
+        --card: #1c2230;
+        --acc: #7c9bff;
+        --fill: #eceff6;
+        --hi: #27335a;
+        --ok: #5fd18b;
+        color-scheme: dark;
+      }
+      html,
+      body {
+        height: auto;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          16px/1.4 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      main {
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 12px 16px 32px;
+      }
+      h1 {
+        font-size: 1.4rem;
+        margin: 0;
+      }
+      .top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .meta {
+        color: var(--mut);
+        font-size: 0.85rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        margin: 4px 0 10px;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 12px;
+        cursor: pointer;
+        min-height: 36px;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--acc);
+        outline-offset: 2px;
+      }
+      button[aria-pressed="true"] {
+        background: var(--acc);
+        color: #fff;
+        border-color: var(--acc);
+      }
+      .tools {
+        display: flex;
+        gap: 8px;
+        margin: 10px 0;
+      }
+      .tools button {
+        flex: 1;
+      }
+      .hint {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        background: var(--hi);
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 0.9rem;
+      }
+      .stats {
+        display: flex;
+        gap: 16px;
+        font-variant-numeric: tabular-nums;
+        margin: 8px 0;
+      }
+      #wrap {
+        overflow-x: auto;
+        padding: 4px 0;
+      }
+      #board {
+        --c: clamp(20px, calc((100vw - 120px) / 10), 36px);
+        --f: clamp(10px, calc(var(--c) * 0.42), 14px);
+        display: grid;
+        grid-template-columns: auto repeat(10, var(--c));
+        width: max-content;
+        margin: 0 auto;
+        touch-action: none;
+        user-select: none;
+        font-size: var(--f);
+      }
+      .cc {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: center;
+        padding-bottom: 3px;
+        line-height: 1.15;
+        font-variant-numeric: tabular-nums;
+      }
+      .rc {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 4px;
+        padding-right: 5px;
+        height: var(--c);
+        font-variant-numeric: tabular-nums;
+      }
+      .cc i,
+      .rc i {
+        font-style: normal;
+      }
+      .cc.ok,
+      .rc.ok {
+        color: var(--mut);
+        opacity: 0.55;
+      }
+      .cc.on,
+      .rc.on {
+        background: var(--hi);
+        border-radius: 4px;
+      }
+      .cell {
+        width: var(--c);
+        height: var(--c);
+        min-height: 0;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 0;
+        background: var(--card);
+        position: relative;
+      }
+      .cell.bx {
+        border-right: 2px solid var(--fg);
+      }
+      .cell.by {
+        border-bottom: 2px solid var(--fg);
+      }
+      .cell.hl {
+        background: var(--hi);
+      }
+      .cell[data-v="1"] {
+        background: var(--fill);
+        box-shadow: inset 0 0 0 3px var(--card);
+      }
+      .cell[data-v="2"]::after {
+        content: "\00d7";
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        font-size: calc(var(--c) * 0.7);
+        color: var(--mut);
+      }
+      .cell:focus-visible {
+        outline: 3px solid var(--acc);
+        outline-offset: -3px;
+        z-index: 1;
+      }
+      .panel {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px;
+        margin: 12px 0;
+      }
+      .ex {
+        display: flex;
+        gap: 2px;
+        margin: 8px 0;
+      }
+      .ex b {
+        width: 22px;
+        height: 22px;
+        border: 1px solid var(--line);
+      }
+      .ex b.f {
+        background: var(--fill);
+      }
+      .solved {
+        color: var(--ok);
+        font-weight: 600;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .cell {
+          transition: background 0.12s;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="top">
+        <h1 id="title"></h1>
+        <div class="row">
+          <button
+            id="helpBtn"
+            aria-expanded="false"
+            aria-controls="help"
+          ></button>
+        </div>
+      </div>
+      <div class="meta">
+        <span id="pnum"></span><span id="pdate"></span><span id="reset"></span>
+      </div>
+      <div class="hint" id="hint">
+        <span id="hintText"></span><button id="hintX"></button>
+      </div>
+      <section id="help" class="panel" hidden>
+        <p id="helpText"></p>
+        <div class="ex" id="ex" aria-hidden="true"></div>
+        <p id="helpEx"></p>
+      </section>
+      <div class="tools" role="group" id="toolsG">
+        <button data-t="fill" aria-pressed="true"></button
+        ><button data-t="mark" aria-pressed="false"></button
+        ><button data-t="erase" aria-pressed="false"></button>
+      </div>
+      <div class="stats">
+        <span><span id="lTime"></span> <b id="time">00:00</b></span
+        ><span><span id="lStreak"></span> <b id="streak"></b></span
+        ><span id="status" class="solved"></span
+        ><button id="again" hidden></button>
+      </div>
+      <div id="wrap"><div id="board" role="grid"></div></div>
+      <section id="err" class="panel" hidden>
+        <p id="errText"></p>
+        <button id="retry"></button>
+      </section>
+      <section
+        id="done"
+        class="panel"
+        role="dialog"
+        aria-labelledby="doneT"
+        hidden
+      >
+        <h2 id="doneT" style="margin: 0 0 6px"></h2>
+        <p id="doneInfo"></p>
+        <p id="doneNote" style="color: var(--mut); font-size: 0.85rem"></p>
+        <div class="row">
+          <button id="share"></button><button id="closeDone"></button>
+        </div>
+        <output id="shareOut" style="display: block; margin-top: 8px"></output>
+      </section>
+      <div
+        id="live"
+        aria-live="polite"
+        style="position: absolute; left: -9999px"
+      ></div>
+    </main>
+    <script>
+      "use strict";
+      const S = {
+        title: "Daily Nono",
+        puzzle: (n) => "Puzzle #" + n,
+        hint: "Fill cells so each line matches its numbers.",
+        hintX: "Dismiss",
+        help: "?",
+        helpLabel: "How to play",
+        helpText:
+          "Each number is a run of filled cells in that row or column. Runs are separated by at least one empty cell.",
+        helpEx: "Clue 3 2 means three filled, a gap, then two filled.",
+        fill: "Fill",
+        mark: "Mark empty",
+        erase: "Erase",
+        time: "Time",
+        streak: "Streak",
+        day: "day",
+        days: "days",
+        solved: "Solved",
+        showResult: "Show result",
+        resetIn: (t) => "Next puzzle in " + t,
+        doneTitle: "Solved!",
+        doneInfo: (n, t, s) => "Puzzle #" + n + " in " + t + ". Streak: " + s,
+        doneNote: "Stats are stored on this device only and do not sync.",
+        share: "Share result",
+        copied: "Copied",
+        close: "Close",
+        shareText: (n, t) => "Daily Nono #" + n + " — Solved in " + t,
+        announce: "Puzzle solved.",
+        cell: (r, c, s) => "Row " + r + ", column " + c + ", " + s,
+        st: ["unknown", "filled", "marked empty"],
+        rowClue: (r, a) => "Row " + r + " clue: " + a.join(" "),
+        colClue: (c, a) => "Column " + c + " clue: " + a.join(" "),
+        err: "Today’s puzzle is not available right now.",
+        retry: "Try again",
+      };
+      const PZ = [
+        [
+          [
+            [2, 2],
+            [1, 1, 1],
+            [2, 3],
+            [2, 1, 2],
+            [1, 3, 1, 1],
+            [1, 1, 4],
+            [1, 3, 2],
+            [1, 2, 1],
+            [3, 1, 1, 1],
+            [2, 1, 1],
+          ],
+          [
+            [1, 3, 2],
+            [1, 2, 2],
+            [5, 1],
+            [2, 1, 1],
+            [1, 4],
+            [1, 1, 1],
+            [1, 1, 1],
+            [2, 6],
+            [2, 1],
+            [3, 3],
+          ],
+        ],
+        [
+          [
+            [3, 1],
+            [1, 3],
+            [2, 7],
+            [1, 1, 1, 2],
+            [5, 2],
+            [3, 1],
+            [3],
+            [1, 1, 2, 1],
+            [1, 1, 3, 1],
+            [3, 1, 2],
+          ],
+          [
+            [1, 2, 1],
+            [3, 2, 3],
+            [1, 4, 1],
+            [1, 1, 4],
+            [1, 1, 1],
+            [1, 1, 2],
+            [3, 1, 3],
+            [3, 1],
+            [4, 1, 1],
+            [3, 2],
+          ],
+        ],
+        [
+          [
+            [3, 3],
+            [5],
+            [2, 1, 1, 1],
+            [1, 1],
+            [3, 1, 1],
+            [1, 2],
+            [1, 2],
+            [1, 1, 3, 2],
+            [1, 2, 1, 1],
+            [1, 2, 2],
+          ],
+          [
+            [2, 2, 3],
+            [3, 1, 1],
+            [3, 1, 1, 1],
+            [1, 2],
+            [1, 3],
+            [3, 2],
+            [2],
+            [1, 1],
+            [1, 3, 3],
+            [1, 1, 1, 1, 1],
+          ],
+        ],
+        [
+          [
+            [1, 1, 4],
+            [1, 1, 1, 1],
+            [1, 2, 1, 1],
+            [3, 4],
+            [2, 1, 1, 1],
+            [2, 2, 1, 1],
+            [1, 1, 5],
+            [1],
+            [3, 1, 2],
+            [1, 1, 4, 1],
+          ],
+          [
+            [3, 2, 2],
+            [1, 3, 1],
+            [4, 4],
+            [1, 1],
+            [1, 3, 1],
+            [1, 2, 2],
+            [1, 3, 1, 1],
+            [2, 1, 2, 2],
+            [1, 1, 1, 1, 1],
+            [1, 2, 1],
+          ],
+        ],
+        [
+          [
+            [3, 1, 3],
+            [2, 2, 1],
+            [3, 2],
+            [1, 3, 1],
+            [2, 5],
+            [3, 3],
+            [1, 2, 2],
+            [3, 1],
+            [1, 1, 1, 1],
+            [1, 1, 1],
+          ],
+          [
+            [3, 1, 1, 1],
+            [5, 1],
+            [1, 1, 1, 1, 1],
+            [1, 5],
+            [2, 4],
+            [2, 2],
+            [2],
+            [1, 2, 1],
+            [1, 2, 4],
+            [3, 2],
+          ],
+        ],
+        [
+          [
+            [1, 6, 1],
+            [3, 1, 2],
+            [3, 1, 2],
+            [2, 2, 2],
+            [2, 1, 1],
+            [2, 2, 1],
+            [1, 3],
+            [1, 2, 1],
+            [2, 2, 1],
+            [3, 1, 1],
+          ],
+          [
+            [1, 1, 1, 1],
+            [4, 1],
+            [4, 2, 1],
+            [2, 1, 3],
+            [1, 1, 2],
+            [2, 1, 1],
+            [1, 1, 2, 1],
+            [2, 1, 2, 1],
+            [3, 2, 1],
+            [1, 1, 3, 1],
+          ],
+        ],
+        [
+          [
+            [3, 5],
+            [1, 1, 3],
+            [2, 2, 1],
+            [2, 5],
+            [3, 1, 1, 2],
+            [6, 3],
+            [1, 1, 2, 1],
+            [1, 2, 1],
+            [2, 2],
+            [1, 1, 5],
+          ],
+          [
+            [1, 4],
+            [2, 2, 1],
+            [1, 6],
+            [3, 1, 1, 1],
+            [1, 3],
+            [1, 2, 2, 2],
+            [1, 3, 2],
+            [2, 1, 2, 1],
+            [6, 3],
+            [1, 3, 2],
+          ],
+        ],
+        [
+          [
+            [1, 2, 1, 1],
+            [2, 7],
+            [3, 3, 1],
+            [1, 1, 3],
+            [2, 2],
+            [3, 1, 4],
+            [3, 2],
+            [4, 2, 1],
+            [1, 4, 1],
+            [1, 1, 1, 3],
+          ],
+          [
+            [2, 6],
+            [3, 4],
+            [2, 5],
+            [2, 2],
+            [3, 1, 2],
+            [3, 2],
+            [2, 2, 1, 1],
+            [2, 4, 2],
+            [1, 1, 2, 1],
+            [4, 1, 1],
+          ],
+        ],
+        [
+          [
+            [3, 4, 1],
+            [1, 1, 3],
+            [2, 1, 4],
+            [3, 1, 2],
+            [1, 1, 1, 3],
+            [1, 6, 1],
+            [3, 5],
+            [2, 1, 4],
+            [4, 1],
+            [8],
+          ],
+          [
+            [1, 4, 1, 1],
+            [4, 2, 1],
+            [1, 4, 2],
+            [5],
+            [1, 1, 2, 2],
+            [2, 1, 2, 2],
+            [1, 1, 4, 1],
+            [3, 4, 1],
+            [4, 2],
+            [4, 4],
+          ],
+        ],
+        [
+          [
+            [2, 2, 2, 1],
+            [1, 1, 2, 1],
+            [4, 1, 1],
+            [2, 3, 1],
+            [5, 1, 2],
+            [5, 2, 1],
+            [2, 4, 1],
+            [1, 1, 1, 1],
+            [1, 2, 2],
+            [3, 1],
+          ],
+          [
+            [1, 1, 3, 1],
+            [8],
+            [4, 1],
+            [3, 6],
+            [1, 4, 2],
+            [3, 2],
+            [2, 4],
+            [1, 1, 1],
+            [1, 1, 1],
+            [2, 4, 2],
+          ],
+        ],
+        [
+          [
+            [1, 1, 2],
+            [1, 1, 1],
+            [1, 1, 2, 1],
+            [1, 1, 1, 1],
+            [1, 4, 1],
+            [1, 3],
+            [10],
+            [1, 2],
+            [6, 3],
+            [2, 3],
+          ],
+          [
+            [1, 1, 3],
+            [2, 2],
+            [1, 1, 2],
+            [1, 2, 2, 1],
+            [1, 5],
+            [1, 8],
+            [1, 1, 1, 1],
+            [2, 2, 1, 2],
+            [1, 1, 1, 1],
+            [2, 1, 1],
+          ],
+        ],
+        [
+          [
+            [1, 2, 2],
+            [2, 2, 1],
+            [4, 1],
+            [2, 1, 1, 1],
+            [6, 2],
+            [1, 4, 1],
+            [2, 3],
+            [3, 2, 3],
+            [5, 1, 1],
+            [2, 3],
+          ],
+          [
+            [1, 2],
+            [4, 3],
+            [2, 6],
+            [1, 1, 1, 1, 1],
+            [5, 2],
+            [2, 2, 1],
+            [1, 3, 1],
+            [1, 3, 1],
+            [1, 3, 2, 1],
+            [1, 6],
+          ],
+        ],
+        [
+          [
+            [1, 1, 2],
+            [3, 1],
+            [3, 2],
+            [2, 1, 1],
+            [4, 2],
+            [1, 3, 1],
+            [1, 2, 3],
+            [1, 2, 1],
+            [4, 3],
+            [2, 1, 1],
+          ],
+          [
+            [1, 1],
+            [2, 1],
+            [1, 2, 1, 2],
+            [2, 3, 1],
+            [2, 2, 1],
+            [1, 2, 2, 2],
+            [2, 1],
+            [1, 1, 3],
+            [1, 1, 1, 1, 2],
+            [2, 4],
+          ],
+        ],
+        [
+          [
+            [4, 4],
+            [6, 3],
+            [7, 1],
+            [2, 2, 1],
+            [1, 1, 4],
+            [3, 4],
+            [6, 3],
+            [2, 3],
+            [2, 3],
+            [1, 2, 4],
+          ],
+          [
+            [2, 2, 1],
+            [3, 3, 1],
+            [4, 2, 2],
+            [4, 1, 1],
+            [3, 4],
+            [3, 3],
+            [1, 4, 2],
+            [2, 6],
+            [2, 1, 4],
+            [5, 2, 1],
+          ],
+        ],
+        [
+          [
+            [4, 3],
+            [3, 6],
+            [3, 2],
+            [9],
+            [5, 1, 2],
+            [2, 3, 1],
+            [9],
+            [3, 2],
+            [2, 2, 2, 1],
+            [1, 1, 1, 1],
+          ],
+          [
+            [2, 1, 1],
+            [9],
+            [8, 1],
+            [1, 3, 3],
+            [1, 4, 1],
+            [1, 1, 2, 1],
+            [1, 4, 1],
+            [4, 4],
+            [8],
+            [2, 2, 1, 2],
+          ],
+        ],
+        [
+          [
+            [1, 2, 1, 1],
+            [1, 1, 3],
+            [5],
+            [1, 2, 2, 1],
+            [2, 3],
+            [3, 5],
+            [2, 3, 2],
+            [1, 4, 3],
+            [1, 2, 1, 2],
+            [3, 1, 3],
+          ],
+          [
+            [2, 1, 5],
+            [2, 1],
+            [1, 1, 1, 3],
+            [1, 2, 3],
+            [2, 4, 1],
+            [1, 2, 3],
+            [3, 1, 1],
+            [2, 4, 1],
+            [3, 6],
+            [2, 3],
+          ],
+        ],
+        [
+          [
+            [1, 5],
+            [2, 1, 2],
+            [1, 1, 1, 2],
+            [1, 3, 1],
+            [4, 4],
+            [1, 1, 1, 1],
+            [2, 5],
+            [1, 1, 2],
+            [3, 2],
+            [2, 3, 1],
+          ],
+          [
+            [1, 1, 4],
+            [1, 2, 1, 1],
+            [1, 1, 2],
+            [2, 1],
+            [1, 3, 2],
+            [2, 1, 1, 2],
+            [1, 5, 1],
+            [1, 1, 1, 1],
+            [5, 2],
+            [2, 4, 1],
+          ],
+        ],
+        [
+          [
+            [4, 2, 2],
+            [4, 5],
+            [1, 5, 1],
+            [1, 2, 1],
+            [5, 3],
+            [2, 3, 1],
+            [5],
+            [3, 3],
+            [1, 1, 2],
+            [2, 1, 2],
+          ],
+          [
+            [4, 1],
+            [2, 1, 1, 1],
+            [3, 2, 3],
+            [3, 2],
+            [3, 2],
+            [10],
+            [3, 3],
+            [1, 3],
+            [5, 1, 2],
+            [2, 2, 2],
+          ],
+        ],
+        [
+          [
+            [2, 1, 1, 1],
+            [1, 2],
+            [3, 2, 2],
+            [3, 2, 2],
+            [1, 3, 3],
+            [3, 4],
+            [1, 1, 2, 1],
+            [9],
+            [1, 1, 1],
+            [2, 2, 3],
+          ],
+          [
+            [1, 2, 2, 1],
+            [1, 2, 1, 3],
+            [2, 3],
+            [3, 2, 1, 1],
+            [2, 3],
+            [6],
+            [1, 3],
+            [2, 2, 1, 1],
+            [9],
+            [1, 3, 1],
+          ],
+        ],
+        [
+          [
+            [3, 1, 1],
+            [1, 3],
+            [1, 1, 6],
+            [7, 1],
+            [2, 3, 1, 1],
+            [1, 1, 2],
+            [1, 1, 1, 2],
+            [1, 1, 1, 4],
+            [2, 4],
+            [3, 4],
+          ],
+          [
+            [7, 1],
+            [1, 2, 2],
+            [1, 2, 1, 3],
+            [2, 2, 1],
+            [5, 1],
+            [6, 1],
+            [2, 4],
+            [1, 1, 1, 3],
+            [1, 4],
+            [3, 3],
+          ],
+        ],
+        [
+          [
+            [2, 1, 3, 1],
+            [5, 1],
+            [1, 1, 2, 1],
+            [1, 5, 1],
+            [3, 2, 1],
+            [2, 1],
+            [2, 2, 3],
+            [1, 7],
+            [3, 4],
+            [2, 2, 1],
+          ],
+          [
+            [1, 3, 1, 1],
+            [2, 1, 4],
+            [1, 3, 1],
+            [4, 1, 3],
+            [1, 2, 2, 1],
+            [2, 5],
+            [1, 2, 2],
+            [3, 1, 4],
+            [3],
+            [1, 2, 3],
+          ],
+        ],
+        [
+          [
+            [2, 3, 1],
+            [1, 1, 1],
+            [1, 4],
+            [4, 3],
+            [2],
+            [1, 6, 1],
+            [1, 1],
+            [3, 5],
+            [6, 2],
+            [1, 1, 2, 1],
+          ],
+          [
+            [1, 1],
+            [1, 2],
+            [2, 1, 5],
+            [1, 3, 1],
+            [5, 3],
+            [1, 1, 2],
+            [1, 2, 5],
+            [1, 2, 1, 1, 1],
+            [2, 2],
+            [3, 1, 2],
+          ],
+        ],
+        [
+          [
+            [8],
+            [2, 2],
+            [2, 1, 3],
+            [3, 1, 1],
+            [2, 1, 2, 1],
+            [2, 4],
+            [6, 1],
+            [2, 1, 4],
+            [1, 2, 1],
+            [2, 1, 1],
+          ],
+          [
+            [1, 1, 1],
+            [1, 3, 3],
+            [1, 4, 1],
+            [1, 2, 5],
+            [2, 1, 1, 1],
+            [2, 1, 2, 1],
+            [1, 1, 4],
+            [1, 1, 2, 3],
+            [3, 1, 1],
+            [1, 1, 2],
+          ],
+        ],
+        [
+          [
+            [2, 3, 2],
+            [10],
+            [3, 1, 1, 1],
+            [3, 1, 1, 1],
+            [2, 3],
+            [1, 2, 4],
+            [1, 3, 4],
+            [3, 1, 2],
+            [1, 1, 3],
+            [2, 1, 2],
+          ],
+          [
+            [3, 3, 1],
+            [5, 3],
+            [8],
+            [1, 2, 1],
+            [2, 2, 2, 1],
+            [3, 2],
+            [2, 4, 1],
+            [2, 2, 2],
+            [2, 1, 5],
+            [3, 2],
+          ],
+        ],
+        [
+          [
+            [1, 1, 4, 1],
+            [3, 1, 4],
+            [2, 3, 3],
+            [2, 1],
+            [5, 1, 1],
+            [3, 5],
+            [4, 1, 2],
+            [6, 3],
+            [2, 2, 1],
+            [1, 1, 4],
+          ],
+          [
+            [3, 4, 1],
+            [2, 5],
+            [2, 6],
+            [3, 2],
+            [3, 1, 1, 1],
+            [1, 1, 4],
+            [2, 2, 2],
+            [4, 1, 1, 1],
+            [2, 5],
+            [3, 4, 1],
+          ],
+        ],
+        [
+          [
+            [7],
+            [2, 4, 1],
+            [4, 1, 2],
+            [2, 7],
+            [1, 2, 1],
+            [1, 1, 4],
+            [4, 2, 2],
+            [2],
+            [2, 2, 2],
+            [3, 4, 1],
+          ],
+          [
+            [1, 2, 1],
+            [5, 1, 2],
+            [3, 1, 2],
+            [1, 2, 2],
+            [4, 2],
+            [2, 4, 2],
+            [7, 1],
+            [2, 1, 1, 1],
+            [7],
+            [3, 4],
+          ],
+        ],
+        [
+          [
+            [1, 2, 2],
+            [3, 1, 2],
+            [4, 1, 1],
+            [1, 2, 4],
+            [1, 5, 1],
+            [1, 8],
+            [2, 1, 2, 1],
+            [1, 1, 2],
+            [2, 2],
+            [4, 3],
+          ],
+          [
+            [4, 1],
+            [3, 1, 2],
+            [2, 1, 2],
+            [6, 1],
+            [1, 4, 1],
+            [2, 3],
+            [6],
+            [1, 3, 2],
+            [2, 1, 5],
+            [5, 1, 1],
+          ],
+        ],
+        [
+          [
+            [3, 2, 1],
+            [5, 2, 1],
+            [2, 1, 4],
+            [1, 1, 2],
+            [7, 1],
+            [1, 1, 1],
+            [1, 1, 3],
+            [3, 1, 1],
+            [1, 1, 1, 1],
+            [1, 1, 2, 1],
+          ],
+          [
+            [3, 1],
+            [3, 2, 3],
+            [2, 1, 1],
+            [7, 1],
+            [2, 1, 1],
+            [1, 5],
+            [2, 1, 2],
+            [3, 1, 1],
+            [2, 1, 1],
+            [4, 2, 1],
+          ],
+        ],
+        [
+          [
+            [3, 3, 1],
+            [5, 1, 1],
+            [8, 1],
+            [1, 1, 2, 1],
+            [3, 1, 1, 1],
+            [1, 1, 3, 2],
+            [2, 1, 1],
+            [1, 2, 5],
+            [10],
+            [1, 3, 3],
+          ],
+          [
+            [1, 4, 3],
+            [3, 1, 1],
+            [3, 2, 3],
+            [3, 3],
+            [3, 2, 2],
+            [3, 5],
+            [1, 2, 1, 3],
+            [4, 4],
+            [1, 1, 3],
+            [8],
+          ],
+        ],
+        [
+          [
+            [1, 2, 3],
+            [2, 1],
+            [1, 1],
+            [1, 1, 3],
+            [7, 1],
+            [1, 4, 1],
+            [1, 5, 1],
+            [5, 1],
+            [2, 1, 2, 1],
+            [1, 1],
+          ],
+          [
+            [2, 2],
+            [2, 3],
+            [2, 2, 2],
+            [2, 4],
+            [1, 6],
+            [1, 4, 1],
+            [1, 4, 1],
+            [1, 1, 1],
+            [1, 1],
+            [1, 1, 1, 3],
+          ],
+        ],
+      ];
+      const N = 10,
+        EPOCH = Date.UTC(2026, 11, 1),
+        $ = (id) => document.getElementById(id);
+      let rows,
+        cols,
+        pid,
+        dateKey,
+        num,
+        P,
+        tool = "fill",
+        stats = { version: 1, days: [] },
+        drag = null,
+        cells = [],
+        cEls = [],
+        rEls = [],
+        cc = [];
+      const ls = {
+        get(k) {
+          try {
+            return localStorage.getItem(k);
+          } catch {
+            return null;
+          }
+        },
+        set(k, v) {
+          try {
+            localStorage.setItem(k, v);
+          } catch {}
+        },
+      };
+      const utc = () => new Date().toISOString().slice(0, 10),
+        addD = (k, n) =>
+          new Date(Date.parse(k + "T00:00:00Z") + n * 864e5)
+            .toISOString()
+            .slice(0, 10);
+      const fmt = (ms) => {
+        const s = Math.floor(ms / 1e3);
+        return (
+          String(Math.floor(s / 60)).padStart(2, "0") +
+          ":" +
+          String(s % 60).padStart(2, "0")
+        );
+      };
+      const runs = (a) => {
+        const r = [];
+        let n = 0;
+        for (const v of a) {
+          if (v === 1) n++;
+          else if (n) {
+            r.push(n);
+            n = 0;
+          }
+        }
+        if (n) r.push(n);
+        return r;
+      };
+      const eq = (a, b) =>
+        a.length === b.length && a.every((v, i) => v === b[i]);
+      const line = (c, xs) => xs.map((i) => c[i]);
+      function text() {
+        document.documentElement.lang = "en";
+        $("title").textContent = S.title;
+        $("hintText").textContent = S.hint;
+        $("hintX").textContent = S.hintX;
+        $("helpBtn").textContent = S.help;
+        $("helpBtn").setAttribute("aria-label", S.helpLabel);
+        $("helpText").textContent = S.helpText;
+        $("helpEx").textContent = S.helpEx;
+        $("lTime").textContent = S.time;
+        $("lStreak").textContent = S.streak;
+        $("again").textContent = S.showResult;
+        $("doneT").textContent = S.doneTitle;
+        $("doneNote").textContent = S.doneNote;
+        $("share").textContent = S.share;
+        $("closeDone").textContent = S.close;
+        $("errText").textContent = S.err;
+        $("retry").textContent = S.retry;
+        document
+          .querySelectorAll("[data-t]")
+          .forEach((b) => (b.textContent = S[b.dataset.t]));
+        $("ex").innerHTML = [1, 1, 1, 0, 1, 1]
+          .map((v) => "<b class='" + (v ? "f" : "") + "'></b>")
+          .join("");
+      }
+      function loadP() {
+        let p = null;
+        try {
+          p = JSON.parse(ls.get("daily-nono:progress:v1:" + pid));
+        } catch {}
+        const ok =
+          p &&
+          p.version === 1 &&
+          Array.isArray(p.cellStates) &&
+          p.cellStates.length === N * N &&
+          p.cellStates.every((v) => v === 0 || v === 1 || v === 2) &&
+          Number.isFinite(p.elapsedMs);
+        return ok
+          ? p
+          : {
+              version: 1,
+              cellStates: Array(N * N).fill(0),
+              elapsedMs: 0,
+              started: false,
+              completedAt: null,
+            };
+      }
+      const saveP = () =>
+        ls.set("daily-nono:progress:v1:" + pid, JSON.stringify(P));
+      function loadStats() {
+        try {
+          const s = JSON.parse(ls.get("daily-nono:stats:v1"));
+          if (s && s.version === 1 && Array.isArray(s.days))
+            stats = {
+              version: 1,
+              days: s.days.filter((d) => typeof d === "string"),
+            };
+        } catch {}
+      }
+      function streak() {
+        const d = new Set(stats.days);
+        let k = d.has(dateKey) ? dateKey : addD(dateKey, -1),
+          n = 0;
+        while (d.has(k)) {
+          n++;
+          k = addD(k, -1);
+        }
+        return n;
+      }
+      function load() {
+        dateKey = utc();
+        num = Math.floor((Date.parse(dateKey) - EPOCH) / 864e5) + 1;
+        $("err").hidden = true;
+        if (num < 1 || !PZ.length) {
+          $("err").hidden = false;
+          $("wrap").hidden = true;
+          return;
+        }
+        $("wrap").hidden = false;
+        [rows, cols] = PZ[(num - 1) % PZ.length];
+        pid = "daily-" + String(num).padStart(4, "0");
+        loadStats();
+        P = loadP();
+        cells = P.cellStates;
+        $("pnum").textContent = S.puzzle(num);
+        $("pdate").textContent = new Intl.DateTimeFormat("en", {
+          dateStyle: "medium",
+          timeZone: "UTC",
+        }).format(new Date(dateKey + "T00:00:00Z"));
+        $("done").hidden = true;
+        build();
+        paint();
+        clock();
+      }
+      function build() {
+        const b = $("board");
+        b.innerHTML = "";
+        b.append(document.createElement("div"));
+        cEls = [];
+        rEls = [];
+        cols.forEach((c, i) => {
+          const d = document.createElement("div");
+          d.className = "cc";
+          d.dataset.c = i;
+          d.setAttribute("aria-label", S.colClue(i + 1, c.length ? c : [0]));
+          d.innerHTML = (c.length ? c : [0])
+            .map((n) => "<i>" + n + "</i>")
+            .join("");
+          b.append(d);
+          cEls.push(d);
+        });
+        rows.forEach((r, y) => {
+          const d = document.createElement("div");
+          d.className = "rc";
+          d.dataset.r = y;
+          d.setAttribute("aria-label", S.rowClue(y + 1, r.length ? r : [0]));
+          d.innerHTML = (r.length ? r : [0])
+            .map((n) => "<i>" + n + "</i>")
+            .join("");
+          b.append(d);
+          rEls.push(d);
+          for (let x = 0; x < N; x++) {
+            const e = document.createElement("button");
+            e.className =
+              "cell" +
+              (x % 5 == 4 && x < N - 1 ? " bx" : "") +
+              (y % 5 == 4 && y < N - 1 ? " by" : "");
+            e.dataset.x = x;
+            e.dataset.y = y;
+            e.tabIndex = x + y ? -1 : 0;
+            b.append(e);
+          }
+        });
+      }
+      const cellEl = (i) => $("board").querySelectorAll(".cell")[i];
+      function paint() {
+        const els = $("board").querySelectorAll(".cell");
+        let all = true;
+        els.forEach((e, i) => {
+          e.dataset.v = cells[i];
+          e.setAttribute(
+            "aria-label",
+            S.cell(+e.dataset.y + 1, +e.dataset.x + 1, S.st[cells[i]]),
+          );
+        });
+        rows.forEach((r, y) => {
+          const m = eq(
+            runs(
+              line(
+                cells,
+                [...Array(N)].map((_, x) => y * N + x),
+              ),
+            ),
+            r,
+          );
+          rEls[y].classList.toggle("ok", m);
+          all &&= m;
+        });
+        cols.forEach((c, x) => {
+          const m = eq(
+            runs(
+              line(
+                cells,
+                [...Array(N)].map((_, y) => y * N + x),
+              ),
+            ),
+            c,
+          );
+          cEls[x].classList.toggle("ok", m);
+          all &&= m;
+        });
+        $("streak").textContent =
+          streak() + " " + (streak() == 1 ? S.day : S.days);
+        $("status").textContent = P.completedAt ? S.solved : "";
+        $("again").hidden = !P.completedAt;
+        if (all && !P.completedAt) finish();
+      }
+      function finish() {
+        flush();
+        P.completedAt = new Date().toISOString();
+        if (!stats.days.includes(dateKey)) stats.days.push(dateKey);
+        ls.set("daily-nono:stats:v1", JSON.stringify(stats));
+        saveP();
+        $("status").textContent = S.solved;
+        $("again").hidden = false;
+        $("streak").textContent =
+          streak() + " " + (streak() == 1 ? S.day : S.days);
+        $("live").textContent = S.announce;
+        showDone();
+      }
+      function showDone() {
+        $("doneInfo").textContent = S.doneInfo(num, fmt(P.elapsedMs), streak());
+        $("shareOut").textContent = "";
+        $("share").textContent = S.share;
+        $("done").hidden = false;
+      }
+      function val(i) {
+        return tool == "fill"
+          ? cells[i] == 1
+            ? 0
+            : 1
+          : tool == "mark"
+            ? cells[i] == 2
+              ? 0
+              : 2
+            : 0;
+      }
+      function apply(i, v) {
+        if (P.completedAt || cells[i] === v) return;
+        if (!P.started) {
+          P.started = true;
+          last = Date.now();
+        }
+        cells[i] = v;
+        saveP();
+        paint();
+      }
+      function hl(r, c) {
+        $("board")
+          .querySelectorAll(".cell")
+          .forEach((e) =>
+            e.classList.toggle("hl", e.dataset.y == r || e.dataset.x == c),
+          );
+        rEls.forEach((e, i) => e.classList.toggle("on", i == r));
+        cEls.forEach((e, i) => e.classList.toggle("on", i == c));
+      }
+      const B = $("board");
+      B.addEventListener("pointerdown", (e) => {
+        const c = e.target.closest(".cell");
+        if (!c) return;
+        e.preventDefault();
+        c.focus();
+        const i = +c.dataset.y * N + +c.dataset.x;
+        drag = val(i);
+        apply(i, drag);
+      });
+      B.addEventListener("pointermove", (e) => {
+        const t = document.elementFromPoint(e.clientX, e.clientY),
+          c = t && t.closest && t.closest(".cell");
+        if (drag !== null && c) apply(+c.dataset.y * N + +c.dataset.x, drag);
+      });
+      addEventListener("pointerup", () => (drag = null));
+      addEventListener("pointercancel", () => (drag = null));
+      B.addEventListener("pointerover", (e) => {
+        const c = e.target.closest(".cell"),
+          r = e.target.closest(".rc"),
+          k = e.target.closest(".cc");
+        if (c) hl(c.dataset.y, c.dataset.x);
+        else if (r) hl(r.dataset.r, null);
+        else if (k) hl(null, k.dataset.c);
+      });
+      B.addEventListener("pointerleave", () => {
+        if (!B.contains(document.activeElement)) hl(null, null);
+      });
+      B.addEventListener("focusin", (e) => {
+        const c = e.target.closest(".cell");
+        if (c) hl(c.dataset.y, c.dataset.x);
+      });
+      B.addEventListener("keydown", (e) => {
+        const c = e.target.closest(".cell");
+        if (!c) return;
+        let x = +c.dataset.x,
+          y = +c.dataset.y;
+        const m = {
+          ArrowLeft: [-1, 0],
+          ArrowRight: [1, 0],
+          ArrowUp: [0, -1],
+          ArrowDown: [0, 1],
+        }[e.key];
+        if (m) {
+          e.preventDefault();
+          x = Math.max(0, Math.min(N - 1, x + m[0]));
+          y = Math.max(0, Math.min(N - 1, y + m[1]));
+          const n = cellEl(y * N + x);
+          c.tabIndex = -1;
+          n.tabIndex = 0;
+          n.focus();
+        } else if (e.key == " " || e.key == "Enter") {
+          e.preventDefault();
+          apply(y * N + x, val(y * N + x));
+        }
+      });
+      function setTool(t) {
+        tool = t;
+        document
+          .querySelectorAll("[data-t]")
+          .forEach((b) => b.setAttribute("aria-pressed", b.dataset.t == t));
+      }
+      document
+        .querySelectorAll("[data-t]")
+        .forEach((b) => (b.onclick = () => setTool(b.dataset.t)));
+      addEventListener("keydown", (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const t = { f: "fill", x: "mark", e: "erase" }[e.key.toLowerCase()];
+        if (t) setTool(t);
+      });
+      let last = Date.now();
+      const run = () => P && P.started && !P.completedAt;
+      function flush() {
+        const n = Date.now();
+        if (run() && !document.hidden) P.elapsedMs += n - last;
+        last = n;
+      }
+      function clock() {
+        $("time").textContent = fmt(P.elapsedMs);
+        const ms = Date.parse(addD(dateKey, 1) + "T00:00:00Z") - Date.now();
+        const s = Math.max(0, Math.floor(ms / 1e3));
+        $("reset").textContent = S.resetIn(
+          [(s / 3600) | 0, ((s % 3600) / 60) | 0, s % 60]
+            .map((v) => String(v).padStart(2, "0"))
+            .join(":"),
+        );
+      }
+      setInterval(() => {
+        if (!P) return;
+        flush();
+        if (utc() !== dateKey) {
+          load();
+          return;
+        }
+        clock();
+        if (run()) saveP();
+      }, 1000);
+      document.addEventListener("visibilitychange", () => {
+        if (P) {
+          flush();
+          saveP();
+        }
+      });
+      $("helpBtn").onclick = () => {
+        const h = $("help");
+        h.hidden = !h.hidden;
+        $("helpBtn").setAttribute("aria-expanded", !h.hidden);
+      };
+      $("hintX").onclick = () => {
+        $("hint").hidden = true;
+        ls.set("daily-nono:hint-dismissed:v1", "1");
+      };
+      $("closeDone").onclick = () => ($("done").hidden = true);
+      $("again").onclick = showDone;
+      $("retry").onclick = load;
+      $("share").onclick = async () => {
+        const t = S.shareText(num, fmt(P.elapsedMs));
+        try {
+          if (navigator.share) {
+            await navigator.share({ text: t });
+            return;
+          }
+        } catch (e) {
+          if (e && e.name === "AbortError") return;
+        }
+        try {
+          await navigator.clipboard.writeText(t);
+          $("share").textContent = S.copied;
+        } catch {
+          $("shareOut").textContent = t;
+        }
+      };
+      text();
+      if (ls.get("daily-nono:hint-dismissed:v1")) $("hint").hidden = true;
+      load();
+    </script>
+  </body>
+</html>

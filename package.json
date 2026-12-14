@@ -1,0 +1,24 @@
+{
+  "name": "daily-nono",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "validate-puzzles": "tsx scripts/validate-puzzles.ts",
+    "dev:web": "npm run dev -w @daily-nono/web",
+    "dev:api": "npm run dev -w @daily-nono/api",
+    "generate-puzzles": "tsx scripts/generate-puzzles.ts",
+    "import-puzzles": "tsx --env-file=.env scripts/import-puzzles.ts",
+    "e2e": "npm run e2e -w @daily-nono/web"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}

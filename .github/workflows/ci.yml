@@ -1,0 +1,20 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm install # switch to `npm ci` once package-lock.json is committed
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run validate-puzzles -- puzzles.json
+      - run: npm run build -w @daily-nono/web
+      - name: Bundle size budget (150 KB gzip JS)
+        run: npm run check:size -w @daily-nono/web
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: End-to-end and accessibility tests
+        run: npm run e2e

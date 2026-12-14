@@ -1,0 +1,11 @@
+{
+  "name": "@daily-nono/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "tsx --test test/shared.test.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
